@@ -1,6 +1,6 @@
 [Unit]
 Description=Striim CDC Stack (Oracle XE + MongoDB + Striim)
-Documentation=https://github.com/TU_USUARIO/TU_REPO
+Documentation=https://github.com/jmoncayo25/Striim
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
