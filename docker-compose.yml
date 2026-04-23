@@ -1,0 +1,83 @@
+volumes:
+  oracle-data:
+  mongo-data:
+  striim-logs:
+  striim-apps:
+
+networks:
+  striim-net:
+    driver: bridge
+
+services:
+
+  oracle-xe:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: oracle-xe
+    restart: unless-stopped
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./init-oracle/01_enable_supplemental_logging.sh:/container-entrypoint-initdb.d/01_enable_supplemental_logging.sh:ro
+      - ./init-oracle/02_create_striim_user.sh:/container-entrypoint-initdb.d/02_create_striim_user.sh:ro
+    networks:
+      - striim-net
+    healthcheck:
+      test: ["CMD-SHELL", "sqlplus -S system/$ORACLE_PASSWORD@localhost:1521/XE <<< 'SELECT 1 FROM DUAL; EXIT;'"]
+      interval: 30s
+      timeout: 20s
+      retries: 15
+      start_period: 120s
+
+  mongodb:
+    image: mongo:7
+    container_name: mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - striim-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  striim:
+    image: striim/evalversion:latest
+    container_name: striim
+    restart: unless-stopped
+    depends_on:
+      oracle-xe:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    environment:
+      STRIIM_ACCEPT_EULA: "Y"
+      FIRST_NAME: ${STRIIM_FIRST_NAME}
+      LAST_NAME: ${STRIIM_LAST_NAME}
+      COMPANY_NAME: ${STRIIM_COMPANY_NAME}
+      COMPANY_EMAIL_ADDRESS: ${STRIIM_COMPANY_EMAIL}
+    ports:
+      - "9080:9080"
+      - "9081:9081"
+    volumes:
+      - ./striim/lib/ojdbc8.jar:/opt/Striim/lib/ojdbc8.jar:ro
+      - striim-logs:/opt/Striim/logs
+      - striim-apps:/opt/Striim/apps
+    networks:
+      - striim-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9080 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 90s

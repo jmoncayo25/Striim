@@ -1,0 +1,5 @@
+# Oracle JDBC driver (licencia Oracle — no redistribuible)
+striim/lib/ojdbc8.jar
+
+# Credenciales locales
+.env
